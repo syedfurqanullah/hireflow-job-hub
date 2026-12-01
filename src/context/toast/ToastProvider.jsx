@@ -1,3 +1,4 @@
+
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { X } from "lucide-react";
 import ToastContext from "./ToastContext";
@@ -8,67 +9,107 @@ import {
   TOAST_STYLES,
 } from "./toastConstants";
 
+const MAX_TOASTS = 4;
+
 export const ToastProvider = ({ children }) => {
   const [toasts, setToasts] = useState([]);
+
+  // Keep the current toast list and active timers accessible.
+  const toastsRef = useRef([]);
   const timers = useRef(new Map());
 
-  const dismissToast = useCallback((id) => {
-    setToasts((current) => current.filter((toast) => toast.id !== id));
+  // Clear the timer associated with a notification.
+  const clearToastTimer = (id) => {
     const timer = timers.current.get(id);
-    if (timer) window.clearTimeout(timer);
-    timers.current.delete(id);
+
+    if (timer !== undefined) {
+      window.clearTimeout(timer);
+      timers.current.delete(id);
+    }
+  };
+
+  // Remove a notification manually or automatically.
+  const dismissToast = useCallback((id) => {
+    clearToastTimer(id);
+
+    const updatedToasts = toastsRef.current.filter(
+      (toast) => toast.id !== id
+    );
+
+    toastsRef.current = updatedToasts;
+    setToasts(updatedToasts);
   }, []);
 
+  // Add a notification and schedule its automatic dismissal.
   const showToast = useCallback(
     ({ message, type = "info", duration } = {}) => {
       const text = String(message || "").trim();
       const variant = TOAST_DURATIONS[type] ? type : "info";
+
       if (!text) return null;
 
-      const createdId = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-      let wasAdded = false;
-      setToasts((current) => {
-        if (
-          current.some(
-            (toast) => toast.message === text && toast.type === variant,
-          )
-        )
-          return current;
-        wasAdded = true;
-        return [
-          ...current,
-          { id: createdId, message: text, type: variant },
-        ].slice(-4);
-      });
+      // Prevent duplicate notifications of the same type.
+      const isDuplicate = toastsRef.current.some(
+        (toast) => toast.message === text && toast.type === variant
+      );
 
-      window.setTimeout(() => {
-        if (!wasAdded) return;
-        const timeout = window.setTimeout(
-          () => dismissToast(createdId),
-          duration ?? TOAST_DURATIONS[variant],
-        );
-        timers.current.set(createdId, timeout);
-      }, 0);
-      return createdId;
+      if (isDuplicate) return null;
+
+      const id = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+
+      const newToast = {
+        id,
+        message: text,
+        type: variant,
+      };
+
+      // Keep only the latest four notifications.
+      const updatedToasts = [...toastsRef.current, newToast];
+      const removedToasts = updatedToasts.slice(0, -MAX_TOASTS);
+      const visibleToasts = updatedToasts.slice(-MAX_TOASTS);
+
+      // Clear timers belonging to notifications that are removed.
+      removedToasts.forEach((toast) => clearToastTimer(toast.id));
+
+      toastsRef.current = visibleToasts;
+      setToasts(visibleToasts);
+
+      // Automatically dismiss the notification after its duration.
+      const timeout = window.setTimeout(
+        () => dismissToast(id),
+        duration ?? TOAST_DURATIONS[variant]
+      );
+
+      timers.current.set(id, timeout);
+
+      return id;
     },
-    [dismissToast],
+    [dismissToast]
   );
 
-  useEffect(
-    () => () => {
+  // Clear all active timers when the provider unmounts.
+  useEffect(() => {
+    return () => {
       timers.current.forEach((timer) => window.clearTimeout(timer));
-    },
-    [],
-  );
+      timers.current.clear();
+      toastsRef.current = [];
+    };
+  }, []);
 
+  // Share notification methods through context.
   const value = useMemo(
-    () => ({ showToast, dismissToast }),
-    [dismissToast, showToast],
+    () => ({
+      showToast,
+      dismissToast,
+    }),
+    [showToast, dismissToast]
   );
 
   return (
     <ToastContext.Provider value={value}>
       {children}
+
+      {/* Render active notifications */}
       <div
         className="pointer-events-none fixed inset-x-4 bottom-20 z-[100] flex flex-col items-stretch gap-3 sm:inset-x-auto sm:right-6 sm:bottom-6 sm:w-full sm:max-w-sm"
         aria-live="polite"
@@ -76,6 +117,7 @@ export const ToastProvider = ({ children }) => {
       >
         {toasts.map((toast) => {
           const Icon = TOAST_ICONS[toast.type];
+
           return (
             <div
               key={toast.id}
@@ -87,9 +129,11 @@ export const ToastProvider = ({ children }) => {
                 className={`mt-0.5 shrink-0 ${TOAST_ICON_STYLES[toast.type]}`}
                 aria-hidden="true"
               />
+
               <p className="min-w-0 flex-1 text-sm font-medium leading-5">
                 {toast.message}
               </p>
+
               <button
                 type="button"
                 onClick={() => dismissToast(toast.id)}

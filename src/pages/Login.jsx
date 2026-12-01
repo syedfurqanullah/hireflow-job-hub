@@ -1,3 +1,5 @@
+
+import { useState } from "react";
 import {
   ArrowLeft,
   ArrowRight,
@@ -7,17 +9,27 @@ import {
   Mail,
   ShieldCheck,
 } from "lucide-react";
-import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
+
 import BrandLogo from "../components/common/BrandLogo";
 import { resetLocalPassword, signInLocalAccount } from "../services/auth";
 import useToast from "../context/toast/useToast";
+
+// Constants
+const MIN_PASSWORD_LENGTH = 6;
+const DEFAULT_REDIRECT = "/dashboard";
+
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+// Validation helpers
+const isValidEmail = (email) => EMAIL_REGEX.test(email.trim());
 
 const Login = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const { showToast } = useToast();
 
+  // Login form state
   const [formData, setFormData] = useState({
     email: "",
     password: "",
@@ -27,11 +39,14 @@ const Login = () => {
   const [rememberMe, setRememberMe] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+
+  // Password reset state
   const [showForgotPassword, setShowForgotPassword] = useState(false);
   const [forgotEmail, setForgotEmail] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [forgotError, setForgotError] = useState("");
 
+  // Update login form fields
   const handleChange = (event) => {
     const { name, value } = event.target;
 
@@ -45,42 +60,16 @@ const Login = () => {
     }
   };
 
-  const handlePasswordReset = async (event) => {
-    event.preventDefault();
-    setForgotError("");
-
-    if (
-      !forgotEmail.trim() ||
-      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(forgotEmail.trim())
-    ) {
-      setForgotError("Enter the email address used for your account.");
-      return;
-    }
-    if (newPassword.length < 6) {
-      setForgotError("Your new password must be at least 6 characters.");
-      return;
-    }
-
-    try {
-      await resetLocalPassword(forgotEmail, newPassword);
-      setShowForgotPassword(false);
-      setNewPassword("");
-      showToast({
-        type: "success",
-        message: "Password updated. You can sign in now.",
-      });
-    } catch (resetError) {
-      setForgotError(resetError.message);
-    }
-  };
-
+  // Validate login form
   const validateForm = () => {
-    if (!formData.email.trim()) {
+    const email = formData.email.trim();
+
+    if (!email) {
       setError("Please enter your email address.");
       return false;
     }
 
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email.trim())) {
+    if (!isValidEmail(email)) {
       setError("Please enter a valid email address.");
       return false;
     }
@@ -90,7 +79,7 @@ const Login = () => {
       return false;
     }
 
-    if (formData.password.length < 6) {
+    if (formData.password.length < MIN_PASSWORD_LENGTH) {
       setError("Password must be at least 6 characters.");
       return false;
     }
@@ -98,6 +87,7 @@ const Login = () => {
     return true;
   };
 
+  // Handle login submission
   const handleSubmit = (event) => {
     event.preventDefault();
 
@@ -107,20 +97,32 @@ const Login = () => {
 
     setLoading(true);
 
+    // Preserve the existing demo login delay
     setTimeout(async () => {
       try {
-        await signInLocalAccount(formData.email, formData.password, rememberMe);
+        await signInLocalAccount(
+          formData.email,
+          formData.password,
+          rememberMe,
+        );
+
         const userName = formData.email.split("@")[0];
+
         showToast({
           type: "success",
           message: `Welcome back, ${userName}! Glad to have you here.`,
         });
-        navigate(location.state?.from || "/dashboard", { replace: true });
+
+        navigate(
+          location.state?.from || DEFAULT_REDIRECT,
+          { replace: true },
+        );
       } catch (loginError) {
         setError(
           loginError.message ||
             "Unable to log you in right now. Please try again.",
         );
+
         showToast({
           type: "error",
           message: "Unable to log you in right now. Please try again.",
@@ -131,9 +133,57 @@ const Login = () => {
     }, 700);
   };
 
+  // Handle password reset
+  const handlePasswordReset = async (event) => {
+    event.preventDefault();
+    setForgotError("");
+
+    const email = forgotEmail.trim();
+
+    if (!email || !isValidEmail(email)) {
+      setForgotError("Enter the email address used for your account.");
+      return;
+    }
+
+    if (newPassword.length < MIN_PASSWORD_LENGTH) {
+      setForgotError("Your new password must be at least 6 characters.");
+      return;
+    }
+
+    try {
+      await resetLocalPassword(forgotEmail, newPassword);
+
+      setShowForgotPassword(false);
+      setNewPassword("");
+
+      showToast({
+        type: "success",
+        message: "Password updated. You can sign in now.",
+      });
+    } catch (resetError) {
+      setForgotError(
+        resetError.message || "Unable to reset your password. Please try again.",
+      );
+    }
+  };
+
+  // Toggle password reset panel
+  const toggleForgotPassword = () => {
+    setForgotEmail(formData.email);
+    setForgotError("");
+    setShowForgotPassword((current) => !current);
+  };
+
+  // Toggle password visibility
+  const togglePasswordVisibility = () => {
+    setShowPassword((current) => !current);
+  };
+
   return (
     <main className="min-h-[calc(100vh-80px)] bg-slate-50">
       <div className="mx-auto grid min-h-[calc(100vh-80px)] max-w-7xl lg:grid-cols-2">
+
+        {/* Left promotional section */}
         <section className="relative hidden overflow-hidden bg-slate-950 lg:flex lg:flex-col lg:justify-between">
           <div
             aria-hidden="true"
@@ -156,7 +206,9 @@ const Login = () => {
 
               <h1 className="mt-6 text-4xl font-bold leading-tight text-white xl:text-5xl">
                 Your next opportunity is{" "}
-                <span className="text-blue-400">closer than you think.</span>
+                <span className="text-blue-400">
+                  closer than you think.
+                </span>
               </h1>
 
               <p className="mt-5 max-w-lg text-base leading-8 text-slate-400">
@@ -185,6 +237,7 @@ const Login = () => {
             </div>
           </div>
 
+          {/* Footer */}
           <div className="relative border-t border-white/5 px-10 py-6 xl:px-14">
             <p className="text-xs text-slate-500">
               © {new Date().getFullYear()} HireFlow Job Hub
@@ -192,12 +245,16 @@ const Login = () => {
           </div>
         </section>
 
+        {/* Right login section */}
         <section className="flex items-center justify-center px-4 py-10 sm:px-6 sm:py-14 lg:px-10 xl:px-16">
           <div className="w-full max-w-md">
+
+            {/* Mobile logo */}
             <div className="mb-8 text-center lg:hidden">
               <BrandLogo />
             </div>
 
+            {/* Login heading */}
             <div>
               <p className="text-sm font-bold uppercase tracking-[0.18em] text-blue-600">
                 Welcome Back
@@ -212,11 +269,13 @@ const Login = () => {
               </p>
             </div>
 
+            {/* Demo account notice */}
             <p className="mt-5 rounded-xl border border-blue-100 bg-blue-50 px-4 py-3 text-sm leading-6 text-blue-800">
               This demo account is saved in your browser on this device. It
               isn’t connected to a server.
             </p>
 
+            {/* Login error */}
             {error && (
               <div
                 role="alert"
@@ -226,7 +285,13 @@ const Login = () => {
               </div>
             )}
 
-            <form onSubmit={handleSubmit} noValidate className="mt-7 space-y-5">
+            {/* Login form */}
+            <form
+              onSubmit={handleSubmit}
+              noValidate
+              className="mt-7 space-y-5"
+            >
+              {/* Email field */}
               <div>
                 <label
                   htmlFor="login-email"
@@ -254,6 +319,7 @@ const Login = () => {
                 </div>
               </div>
 
+              {/* Password field */}
               <div>
                 <div className="mb-2 flex items-center justify-between gap-4">
                   <label
@@ -266,11 +332,7 @@ const Login = () => {
                   <button
                     type="button"
                     className="text-xs font-semibold text-blue-600 transition-colors hover:text-blue-700"
-                    onClick={() => {
-                      setForgotEmail(formData.email);
-                      setForgotError("");
-                      setShowForgotPassword((current) => !current);
-                    }}
+                    onClick={toggleForgotPassword}
                   >
                     {showForgotPassword
                       ? "Back to Sign In"
@@ -300,14 +362,19 @@ const Login = () => {
                     aria-label={
                       showPassword ? "Hide password" : "Show password"
                     }
-                    onClick={() => setShowPassword((current) => !current)}
+                    onClick={togglePasswordVisibility}
                     className="absolute right-3 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
                   >
-                    {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                    {showPassword ? (
+                      <EyeOff size={18} />
+                    ) : (
+                      <Eye size={18} />
+                    )}
                   </button>
                 </div>
               </div>
 
+              {/* Forgot password panel */}
               {showForgotPassword && (
                 <div
                   role="group"
@@ -316,25 +383,33 @@ const Login = () => {
                   <h3 className="font-semibold text-slate-900">
                     Reset your password
                   </h3>
+
                   <p className="mt-1 text-xs leading-5 text-slate-600">
                     Enter the email address for your HireFlow demo account and
                     choose a new password.
                   </p>
+
                   <input
                     type="email"
                     value={forgotEmail}
-                    onChange={(event) => setForgotEmail(event.target.value)}
+                    onChange={(event) =>
+                      setForgotEmail(event.target.value)
+                    }
                     placeholder="you@example.com"
                     className="mt-4 w-full rounded-xl border border-blue-200 bg-white px-4 py-3 text-sm text-slate-900 outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-100"
                   />
+
                   <input
                     type="password"
                     value={newPassword}
-                    onChange={(event) => setNewPassword(event.target.value)}
+                    onChange={(event) =>
+                      setNewPassword(event.target.value)
+                    }
                     placeholder="New password"
                     autoComplete="new-password"
                     className="mt-3 w-full rounded-xl border border-blue-200 bg-white px-4 py-3 text-sm text-slate-900 outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-100"
                   />
+
                   {forgotError && (
                     <p
                       role="alert"
@@ -343,6 +418,7 @@ const Login = () => {
                       {forgotError}
                     </p>
                   )}
+
                   <button
                     type="button"
                     onClick={handlePasswordReset}
@@ -353,17 +429,23 @@ const Login = () => {
                 </div>
               )}
 
+              {/* Remember me */}
               <label className="flex cursor-pointer items-center gap-3">
                 <input
                   type="checkbox"
                   checked={rememberMe}
-                  onChange={(event) => setRememberMe(event.target.checked)}
+                  onChange={(event) =>
+                    setRememberMe(event.target.checked)
+                  }
                   className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
                 />
 
-                <span className="text-sm text-slate-600">Remember me</span>
+                <span className="text-sm text-slate-600">
+                  Remember me
+                </span>
               </label>
 
+              {/* Submit button */}
               <button
                 type="submit"
                 disabled={loading}
@@ -377,6 +459,7 @@ const Login = () => {
                 ) : (
                   <>
                     <span>Sign In</span>
+
                     <ArrowRight
                       size={17}
                       className="transition-transform duration-200 group-hover:translate-x-1"
@@ -386,6 +469,7 @@ const Login = () => {
               </button>
             </form>
 
+            {/* Register link */}
             <div className="mt-7 text-center text-sm text-slate-500">
               Don't have an account?{" "}
               <Link
@@ -397,6 +481,7 @@ const Login = () => {
               </Link>
             </div>
 
+            {/* Home link */}
             <Link
               to="/"
               className="mx-auto mt-6 inline-flex items-center justify-center gap-2 text-xs font-semibold text-slate-400 transition-colors hover:text-slate-700"

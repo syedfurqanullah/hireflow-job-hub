@@ -1,36 +1,75 @@
+
+// ============================================
+// API Configuration
+// ============================================
+
 const PROXY_API_BASE_URL = "/api/adzuna";
+
 const API_CACHE_KEY = "hireflow:adzuna-api-cache:v1";
-const API_CACHE_DURATION = 5 * 60 * 1000;
-const API_STALE_DURATION = 24 * 60 * 60 * 1000;
 
-const getApiCacheKey = (endpoint, params) =>
-  `${endpoint.replace(/^\/+/, "")}?${new URLSearchParams(
-    Object.entries(params)
-      .filter(([, value]) => value !== undefined && value !== null)
-      .map(([key, value]) => [key, String(value)])
-      .sort(([first], [second]) => first.localeCompare(second)),
-  ).toString()}`;
+const API_CACHE_DURATION = 5 * 60 * 1000; // 5 minutes
+const API_STALE_DURATION = 24 * 60 * 60 * 1000; // 24 hours
 
+const API_REQUEST_TIMEOUT = 20 * 1000; // 20 seconds
+const API_RETRY_DELAY = 800; // 800 milliseconds
+const API_CACHE_LIMIT = 15;
+
+
+// ============================================
+// Cache Helpers
+// ============================================
+
+// Creates a consistent cache key regardless of parameter order.
+const getApiCacheKey = (endpoint, params) => {
+  const normalizedParams = Object.entries(params)
+    .filter(([, value]) => value !== undefined && value !== null)
+    .map(([key, value]) => [key, String(value)])
+    .sort(([first], [second]) => first.localeCompare(second));
+
+  const queryString = new URLSearchParams(normalizedParams).toString();
+
+  return `${endpoint.replace(/^\/+/, "")}?${queryString}`;
+};
+
+
+// Reads cached API responses from session storage.
 const readApiCache = () => {
   try {
-    return JSON.parse(sessionStorage.getItem(API_CACHE_KEY) || "{}");
+    const storedCache = sessionStorage.getItem(API_CACHE_KEY);
+    const cache = JSON.parse(storedCache || "{}");
+
+    // Prevent invalid storage data from breaking API requests.
+    if (!cache || typeof cache !== "object" || Array.isArray(cache)) {
+      return {};
+    }
+
+    return cache;
   } catch {
     return {};
   }
 };
 
+
+// Saves the latest 15 cache entries.
 const writeApiCache = (cache) => {
   try {
-    const recentEntries = Object.entries(cache).slice(-15);
+    const recentEntries = Object.entries(cache).slice(-API_CACHE_LIMIT);
+
     sessionStorage.setItem(
       API_CACHE_KEY,
       JSON.stringify(Object.fromEntries(recentEntries)),
     );
   } catch {
-    // Storage can be disabled or full; requests still work without this cache.
+    // API requests should continue working even if storage is unavailable.
   }
 };
 
+
+// ============================================
+// Error Handling
+// ============================================
+
+// Returns user-friendly messages for API errors.
 const getErrorMessage = (status) => {
   if (status === 429) {
     return "The job feed is busy right now. Please try again in a moment.";
@@ -43,10 +82,36 @@ const getErrorMessage = (status) => {
   return "We couldn't load job listings. Please try again.";
 };
 
+
+// Identifies temporary network errors that can be retried.
+const isTemporaryNetworkError = (error) => {
+  return /timed out|could not reach the adzuna service/i.test(
+    error?.message || "",
+  );
+};
+
+
+// Determines whether stale cached data can be used for an error.
+const canUseStaleCache = (error) => {
+  return (
+    error?.status === 429 ||
+    [502, 503, 504].includes(error?.status) ||
+    isTemporaryNetworkError(error)
+  );
+};
+
+
+// ============================================
+// API Request
+// ============================================
+
+// Sends a request through our backend proxy.
 const apiGetThroughProxy = async (endpoint, params = {}) => {
   const url = new URL(PROXY_API_BASE_URL, window.location.origin);
+
   url.searchParams.set("endpoint", endpoint.replace(/^\/+/, ""));
 
+  // Add valid query parameters to the request URL.
   Object.entries(params).forEach(([key, value]) => {
     if (value !== undefined && value !== null && String(value).trim()) {
       url.searchParams.set(key, String(value));
@@ -54,10 +119,17 @@ const apiGetThroughProxy = async (endpoint, params = {}) => {
   });
 
   const controller = new AbortController();
-  const timeout = window.setTimeout(() => controller.abort(), 20000);
+
+  const timeout = window.setTimeout(
+    () => controller.abort(),
+    API_REQUEST_TIMEOUT,
+  );
 
   try {
-    const response = await fetch(url, { signal: controller.signal });
+    const response = await fetch(url, {
+      signal: controller.signal,
+    });
+
     const payload = await response.json().catch(() => null);
 
     if (!response.ok) {
@@ -65,8 +137,11 @@ const apiGetThroughProxy = async (endpoint, params = {}) => {
         status: response.status,
         payload,
       });
+
       const error = new Error(getErrorMessage(response.status));
+
       error.status = response.status;
+
       throw error;
     }
 
@@ -91,46 +166,78 @@ const apiGetThroughProxy = async (endpoint, params = {}) => {
   }
 };
 
+
+// ============================================
+// Main API Function
+// ============================================
+
+// Handles caching, API requests, retry and stale fallback.
 export const apiGet = async (endpoint, params = {}) => {
   const cache = readApiCache();
+
   const cacheKey = getApiCacheKey(endpoint, params);
   const cached = cache[cacheKey];
-  const cacheAge = cached ? Date.now() - cached.timestamp : Infinity;
 
-  if (cached && cacheAge < API_CACHE_DURATION) return cached.payload;
+  const cacheAge = cached
+    ? Date.now() - cached.timestamp
+    : Infinity;
 
-  const isRetryableError = (error) =>
-    error?.status === 429 ||
-    [502, 503, 504].includes(error?.status) ||
-    /timed out|could not reach the adzuna service/i.test(error?.message || "");
+  // Return fresh cached data without making another request.
+  if (cached && cacheAge < API_CACHE_DURATION) {
+    return cached.payload;
+  }
 
+  // Saves a successful response in the cache.
   const savePayload = (payload) => {
     delete cache[cacheKey];
-    cache[cacheKey] = { timestamp: Date.now(), payload };
+
+    cache[cacheKey] = {
+      timestamp: Date.now(),
+      payload,
+    };
+
     writeApiCache(cache);
+
     return payload;
   };
 
-  const canUseStaleCache = (error) =>
-    cached &&
-    Date.now() - cached.timestamp < API_STALE_DURATION &&
-    isRetryableError(error);
-
   try {
-    return savePayload(await apiGetThroughProxy(endpoint, params));
+    const payload = await apiGetThroughProxy(endpoint, params);
+
+    return savePayload(payload);
   } catch (error) {
-    const isTemporaryNetworkError =
-      /timed out|could not reach the adzuna service/i.test(error?.message || "");
-    if (!isTemporaryNetworkError) {
-      if (canUseStaleCache(error)) return cached.payload;
+    // Only temporary network errors trigger a retry.
+    if (!isTemporaryNetworkError(error)) {
+      if (
+        cached &&
+        Date.now() - cached.timestamp < API_STALE_DURATION &&
+        canUseStaleCache(error)
+      ) {
+        return cached.payload;
+      }
+
       throw error;
     }
 
-    await new Promise((resolve) => window.setTimeout(resolve, 800));
+    // Wait briefly before retrying the failed request.
+    await new Promise((resolve) => {
+      window.setTimeout(resolve, API_RETRY_DELAY);
+    });
+
     try {
-      return savePayload(await apiGetThroughProxy(endpoint, params));
+      const payload = await apiGetThroughProxy(endpoint, params);
+
+      return savePayload(payload);
     } catch (retryError) {
-      if (canUseStaleCache(retryError)) return cached.payload;
+      // Use older cached data if the retry also fails.
+      if (
+        cached &&
+        Date.now() - cached.timestamp < API_STALE_DURATION &&
+        canUseStaleCache(retryError)
+      ) {
+        return cached.payload;
+      }
+
       throw retryError;
     }
   }

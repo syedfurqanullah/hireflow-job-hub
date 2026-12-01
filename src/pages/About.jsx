@@ -1,3 +1,4 @@
+
 import {
   BriefcaseBusiness,
   CheckCircle2,
@@ -8,9 +9,97 @@ import {
 } from "lucide-react";
 import { Link } from "react-router-dom";
 
+// Page feature cards
+const features = [
+  {
+    icon: Search,
+    title: "Find Jobs",
+    description:
+      "Search and discover opportunities that match your skills and career goals.",
+  },
+  {
+    icon: BriefcaseBusiness,
+    title: "Explore Companies",
+    description:
+      "Learn about companies and explore the opportunities they offer.",
+  },
+  {
+    icon: Users,
+    title: "Connect Talent",
+    description:
+      "Create meaningful connections between talented professionals and employers.",
+  },
+  {
+    icon: ShieldCheck,
+    title: "Simple Experience",
+    description:
+      "A clean and focused experience that keeps your job search simple.",
+  },
+];
+
+// Company values
+const values = [
+  {
+    title: "Candidate First",
+    description:
+      "We focus on creating a straightforward experience for people looking for their next opportunity.",
+  },
+  {
+    title: "Quality Opportunities",
+    description:
+      "We aim to make job discovery relevant, clear, and useful.",
+  },
+  {
+    title: "Continuous Improvement",
+    description:
+      "We continuously improve the platform to create a better experience for candidates and companies.",
+  },
+];
+
+// Reusable feature card
+const FeatureCard = ({ icon: Icon, title, description }) => {
+  return (
+    <article className="rounded-3xl border border-slate-200 p-6 transition hover:-translate-y-1 hover:shadow-lg">
+      <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
+        <Icon size={24} aria-hidden="true" />
+      </div>
+
+      <h3 className="mt-5 text-lg font-bold text-slate-900">
+        {title}
+      </h3>
+
+      <p className="mt-3 text-sm leading-6 text-slate-600">
+        {description}
+      </p>
+    </article>
+  );
+};
+
+// Reusable value item
+const ValueItem = ({ title, description }) => {
+  return (
+    <article className="flex gap-4 rounded-2xl bg-white p-5 shadow-sm">
+      <CheckCircle2
+        className="mt-1 shrink-0 text-blue-600"
+        size={20}
+        aria-hidden="true"
+      />
+
+      <div>
+        <h3 className="font-bold text-slate-900">{title}</h3>
+
+        <p className="mt-1 text-sm leading-6 text-slate-600">
+          {description}
+        </p>
+      </div>
+    </article>
+  );
+};
+
 const About = () => {
   return (
     <main className="bg-slate-50">
+      {/* Hero section */}
       <section className="bg-slate-900">
         <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8 lg:py-24">
           <div className="max-w-3xl">
@@ -30,6 +119,7 @@ const About = () => {
         </div>
       </section>
 
+      {/* Mission and vision */}
       <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8 lg:py-20">
         <div className="grid items-center gap-10 lg:grid-cols-2 lg:gap-16">
           <div>
@@ -55,7 +145,7 @@ const About = () => {
 
           <div className="rounded-3xl bg-white p-8 shadow-sm ring-1 ring-slate-200">
             <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-50 text-blue-600">
-              <Target size={28} />
+              <Target size={28} aria-hidden="true" />
             </div>
 
             <h3 className="mt-6 text-2xl font-bold text-slate-900">
@@ -64,13 +154,14 @@ const About = () => {
 
             <p className="mt-4 leading-7 text-slate-600">
               To create a modern career platform where talented people can
-              discover opportunities and companies can find the people they need
-              to grow.
+              discover opportunities and companies can find the people they
+              need to grow.
             </p>
           </div>
         </div>
       </section>
 
+      {/* Platform features */}
       <section className="border-y border-slate-200 bg-white">
         <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8 lg:py-20">
           <div className="mx-auto max-w-2xl text-center">
@@ -83,74 +174,20 @@ const About = () => {
             </h2>
 
             <p className="mt-4 leading-7 text-slate-600">
-              A simple platform designed around the needs of modern job seekers
-              and employers.
+              A simple platform designed around the needs of modern job
+              seekers and employers.
             </p>
           </div>
 
           <div className="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-            <div className="rounded-3xl border border-slate-200 p-6 transition hover:-translate-y-1 hover:shadow-lg">
-              <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
-                <Search size={24} />
-              </div>
-
-              <h3 className="mt-5 text-lg font-bold text-slate-900">
-                Find Jobs
-              </h3>
-
-              <p className="mt-3 text-sm leading-6 text-slate-600">
-                Search and discover opportunities that match your skills and
-                career goals.
-              </p>
-            </div>
-
-            <div className="rounded-3xl border border-slate-200 p-6 transition hover:-translate-y-1 hover:shadow-lg">
-              <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
-                <BriefcaseBusiness size={24} />
-              </div>
-
-              <h3 className="mt-5 text-lg font-bold text-slate-900">
-                Explore Companies
-              </h3>
-
-              <p className="mt-3 text-sm leading-6 text-slate-600">
-                Learn about companies and explore the opportunities they offer.
-              </p>
-            </div>
-
-            <div className="rounded-3xl border border-slate-200 p-6 transition hover:-translate-y-1 hover:shadow-lg">
-              <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
-                <Users size={24} />
-              </div>
-
-              <h3 className="mt-5 text-lg font-bold text-slate-900">
-                Connect Talent
-              </h3>
-
-              <p className="mt-3 text-sm leading-6 text-slate-600">
-                Create meaningful connections between talented professionals and
-                employers.
-              </p>
-            </div>
-
-            <div className="rounded-3xl border border-slate-200 p-6 transition hover:-translate-y-1 hover:shadow-lg">
-              <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
-                <ShieldCheck size={24} />
-              </div>
-
-              <h3 className="mt-5 text-lg font-bold text-slate-900">
-                Simple Experience
-              </h3>
-
-              <p className="mt-3 text-sm leading-6 text-slate-600">
-                A clean and focused experience that keeps your job search
-                simple.
-              </p>
-            </div>
+            {features.map((feature) => (
+              <FeatureCard key={feature.title} {...feature} />
+            ))}
           </div>
         </div>
       </section>
 
+      {/* Company values */}
       <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8 lg:py-20">
         <div className="grid gap-10 lg:grid-cols-2 lg:gap-16">
           <div>
@@ -163,57 +200,20 @@ const About = () => {
             </h2>
 
             <p className="mt-5 leading-8 text-slate-600">
-              Every part of HireFlow is designed with one goal in mind: making
-              the career journey easier for everyone involved.
+              Every part of HireFlow is designed with one goal in mind:
+              making the career journey easier for everyone involved.
             </p>
           </div>
 
           <div className="space-y-5">
-            <div className="flex gap-4 rounded-2xl bg-white p-5 shadow-sm">
-              <CheckCircle2 className="mt-1 shrink-0 text-blue-600" />
-
-              <div>
-                <h3 className="font-bold text-slate-900">Candidate First</h3>
-
-                <p className="mt-1 text-sm leading-6 text-slate-600">
-                  We focus on creating a straightforward experience for people
-                  looking for their next opportunity.
-                </p>
-              </div>
-            </div>
-
-            <div className="flex gap-4 rounded-2xl bg-white p-5 shadow-sm">
-              <CheckCircle2 className="mt-1 shrink-0 text-blue-600" />
-
-              <div>
-                <h3 className="font-bold text-slate-900">
-                  Quality Opportunities
-                </h3>
-
-                <p className="mt-1 text-sm leading-6 text-slate-600">
-                  We aim to make job discovery relevant, clear, and useful.
-                </p>
-              </div>
-            </div>
-
-            <div className="flex gap-4 rounded-2xl bg-white p-5 shadow-sm">
-              <CheckCircle2 className="mt-1 shrink-0 text-blue-600" />
-
-              <div>
-                <h3 className="font-bold text-slate-900">
-                  Continuous Improvement
-                </h3>
-
-                <p className="mt-1 text-sm leading-6 text-slate-600">
-                  We continuously improve the platform to create a better
-                  experience for candidates and companies.
-                </p>
-              </div>
-            </div>
+            {values.map((value) => (
+              <ValueItem key={value.title} {...value} />
+            ))}
           </div>
         </div>
       </section>
 
+      {/* Call to action */}
       <section className="bg-blue-600">
         <div className="mx-auto max-w-7xl px-4 py-14 text-center sm:px-6 lg:px-8">
           <h2 className="text-3xl font-bold text-white sm:text-4xl">
@@ -221,8 +221,8 @@ const About = () => {
           </h2>
 
           <p className="mx-auto mt-4 max-w-2xl leading-7 text-blue-100">
-            Explore jobs and discover companies that can help you take the next
-            step in your career.
+            Explore jobs and discover companies that can help you take the
+            next step in your career.
           </p>
 
           <div className="mt-7 flex flex-col justify-center gap-3 sm:flex-row">

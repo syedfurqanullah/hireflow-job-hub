@@ -1,6 +1,9 @@
+
 import { ArrowLeft, CheckCircle2 } from "lucide-react";
 import { Link } from "react-router-dom";
 
+// Terms and Conditions content.
+// Keeping the content outside the component avoids recreating it on every render.
 const sections = [
   {
     title: "Using HireFlow",
@@ -32,76 +35,98 @@ const sections = [
   },
 ];
 
-const TermsAndConditions = () => (
-  <main className="min-h-screen bg-slate-50">
-    <section className="bg-slate-950 px-4 py-16 text-white sm:px-6 lg:px-8">
-      <div className="mx-auto max-w-4xl">
-        <Link
-          to="/register"
-          className="inline-flex items-center gap-2 text-sm font-semibold text-slate-400 transition hover:text-white"
-        >
-          <ArrowLeft size={16} /> Back to registration
-        </Link>
-        <p className="mt-10 text-sm font-bold uppercase tracking-[0.18em] text-blue-400">
-          HireFlow Job Hub
-        </p>
-        <h1 className="mt-3 text-3xl font-bold tracking-tight sm:text-4xl lg:text-5xl">
-          Terms and Conditions
-        </h1>
-        <p className="mt-5 max-w-2xl text-base leading-8 text-slate-400">
-          A straightforward guide to using HireFlow responsibly and making the
-          most of the platform.
-        </p>
-        <p className="mt-6 text-xs text-slate-500">
-          Last updated: October 9, 2026
-        </p>
-      </div>
-    </section>
+const TermsAndConditions = () => {
+  return (
+    <main className="min-h-screen bg-slate-50">
+      {/* Page header */}
+      <section className="bg-slate-950 px-4 py-16 text-white sm:px-6 lg:px-8">
+        <div className="mx-auto max-w-4xl">
+          <Link
+            to="/register"
+            className="inline-flex items-center gap-2 text-sm font-semibold text-slate-400 transition hover:text-white"
+          >
+            <ArrowLeft size={16} />
+            Back to registration
+          </Link>
 
-    <section className="mx-auto max-w-4xl px-4 py-12 sm:px-6 lg:px-8">
-      <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-10">
-        <div className="flex gap-3 rounded-2xl bg-blue-50 p-4 text-sm leading-6 text-blue-900">
-          <CheckCircle2 className="mt-0.5 shrink-0 text-blue-600" size={18} />
-          <p>
-            By creating an account or using HireFlow, you confirm that you have
-            read and agree to these Terms and Conditions.
+          <p className="mt-10 text-sm font-bold uppercase tracking-[0.18em] text-blue-400">
+            HireFlow Job Hub
+          </p>
+
+          <h1 className="mt-3 text-3xl font-bold tracking-tight sm:text-4xl lg:text-5xl">
+            Terms and Conditions
+          </h1>
+
+          <p className="mt-5 max-w-2xl text-base leading-8 text-slate-400">
+            A straightforward guide to using HireFlow responsibly and making
+            the most of the platform.
+          </p>
+
+          <p className="mt-6 text-xs text-slate-500">
+            Last updated: October 9, 2026
           </p>
         </div>
-        <div className="mt-10 space-y-9">
-          {sections.map((section, index) => (
-            <section key={section.title}>
-              <h2 className="text-xl font-bold text-slate-900">
-                {index + 1}. {section.title}
-              </h2>
-              <p className="mt-3 text-sm leading-7 text-slate-600">
-                {section.body}
-              </p>
-            </section>
-          ))}
-        </div>
-        <div className="mt-10 border-t border-slate-100 pt-7">
-          <p className="text-sm leading-7 text-slate-600">
-            If you have a question about these terms or need help with your
-            account, please contact the HireFlow team through the Contact page.
-          </p>
-          <div className="mt-4 flex flex-wrap items-center gap-4">
-            <Link
-              to="/contact"
-              className="inline-flex rounded-xl bg-blue-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-blue-700"
-            >
-              Contact HireFlow
-            </Link>
-            <Link
-              to="/privacy-policy"
-              className="text-sm font-semibold text-blue-600 transition hover:text-blue-700"
-            >
-              Read our Privacy Policy
-            </Link>
+      </section>
+
+      {/* Terms and Conditions content */}
+      <section className="mx-auto max-w-4xl px-4 py-12 sm:px-6 lg:px-8">
+        <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-10">
+          {/* Agreement notice */}
+          <div className="flex gap-3 rounded-2xl bg-blue-50 p-4 text-sm leading-6 text-blue-900">
+            <CheckCircle2
+              className="mt-0.5 shrink-0 text-blue-600"
+              size={18}
+            />
+
+            <p>
+              By creating an account or using HireFlow, you confirm that you
+              have read and agree to these Terms and Conditions.
+            </p>
+          </div>
+
+          {/* Dynamically render all terms sections */}
+          <div className="mt-10 space-y-9">
+            {sections.map((section, index) => (
+              <section key={section.title}>
+                <h2 className="text-xl font-bold text-slate-900">
+                  {index + 1}. {section.title}
+                </h2>
+
+                <p className="mt-3 text-sm leading-7 text-slate-600">
+                  {section.body}
+                </p>
+              </section>
+            ))}
+          </div>
+
+          {/* Contact and related policy links */}
+          <div className="mt-10 border-t border-slate-100 pt-7">
+            <p className="text-sm leading-7 text-slate-600">
+              If you have a question about these terms or need help with your
+              account, please contact the HireFlow team through the Contact
+              page.
+            </p>
+
+            <div className="mt-4 flex flex-wrap items-center gap-4">
+              <Link
+                to="/contact"
+                className="inline-flex rounded-xl bg-blue-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-blue-700"
+              >
+                Contact HireFlow
+              </Link>
+
+              <Link
+                to="/privacy-policy"
+                className="text-sm font-semibold text-blue-600 transition hover:text-blue-700"
+              >
+                Read our Privacy Policy
+              </Link>
+            </div>
           </div>
         </div>
-      </div>
-    </section>
-  </main>
-);
+      </section>
+    </main>
+  );
+};
 
 export default TermsAndConditions;

@@ -1,3 +1,4 @@
+
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Search,
@@ -6,98 +7,156 @@ import {
   ArrowUpDown,
 } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
-import { getJobs, JOB_CATEGORIES, searchJobs } from "../services/jobService";
+
+import {
+  getJobs,
+  JOB_CATEGORIES,
+  searchJobs,
+} from "../services/jobService";
+
 import JobSearch from "../components/jobs/JobSearch";
 import JobFilters from "../components/jobs/JobFilters";
 import JobCard from "../components/jobs/JobCard";
 import Loader from "../components/common/Loader";
 import Pagination from "../components/common/Pagination";
 import Modal from "../components/common/Modal";
+
 import useToast from "../context/toast/useToast";
+
+// Constants
+const JOBS_PER_PAGE = 10;
+const DEFAULT_FILTER = "All";
+
+// Error message shown to users
+const getErrorToastMessage = (message = "") => {
+  const isNetworkError =
+    /timed out|could not load|network|connection/i.test(message);
+
+  const isRateLimited =
+    /request limit reached|status 429/i.test(message);
+
+  if (isNetworkError) {
+    return "Connection lost. Please check your internet and try again.";
+  }
+
+  if (isRateLimited) {
+    return "There are too many job requests right now. Please try again shortly.";
+  }
+
+  return "Something went wrong on our end. Please try again.";
+};
 
 const Jobs = () => {
   const [searchParams, setSearchParams] = useSearchParams();
-  const requestedCategory = searchParams.get("category") || "All";
-  const [jobs, setJobs] = useState([]);
-  const [apiError, setApiError] = useState("");
   const { showToast } = useToast();
 
+  // URL filters
+  const requestedCategory =
+    searchParams.get("category") || DEFAULT_FILTER;
+
+  // Jobs data
+  const [jobs, setJobs] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [apiError, setApiError] = useState("");
+
+  // Search inputs
   const [searchInput, setSearchInput] = useState(
     searchParams.get("search") || "",
   );
+
   const [locationInput, setLocationInput] = useState(
     searchParams.get("location") || "",
   );
 
-  const [search, setSearch] = useState(searchParams.get("search") || "");
-  const [location, setLocation] = useState(searchParams.get("location") || "");
-
-  const [category, setCategory] = useState(requestedCategory);
-  const [jobType, setJobType] = useState(searchParams.get("jobType") || "All");
-  const [experienceLevel, setExperienceLevel] = useState(
-    searchParams.get("experience") || "All",
+  // Applied search values
+  const [search, setSearch] = useState(
+    searchParams.get("search") || "",
   );
+
+  const [location, setLocation] = useState(
+    searchParams.get("location") || "",
+  );
+
+  // Filter states
+  const [category, setCategory] = useState(requestedCategory);
+
+  const [jobType, setJobType] = useState(
+    searchParams.get("jobType") || DEFAULT_FILTER,
+  );
+
+  const [experienceLevel, setExperienceLevel] = useState(
+    searchParams.get("experience") || DEFAULT_FILTER,
+  );
+
   const [salaryMin, setSalaryMin] = useState(
     searchParams.get("salaryMin") || "",
   );
+
   const [salaryMax, setSalaryMax] = useState(
     searchParams.get("salaryMax") || "",
   );
+
   const [salaryMinInput, setSalaryMinInput] = useState(
     searchParams.get("salaryMin") || "",
   );
+
   const [salaryMaxInput, setSalaryMaxInput] = useState(
     searchParams.get("salaryMax") || "",
   );
+
+  // Sorting and pagination
   const [sortBy, setSortBy] = useState("Latest");
   const [currentPage, setCurrentPage] = useState(1);
-  const jobsPerPage = 10;
 
+  // Mobile filters modal
   const [showFilters, setShowFilters] = useState(false);
-  const closeFilterModal = useCallback(() => setShowFilters(false), []);
 
-  const [loading, setLoading] = useState(true);
+  const closeFilterModal = useCallback(() => {
+    setShowFilters(false);
+  }, []);
 
+  // Fetch jobs when applied filters change
   useEffect(() => {
     let active = true;
-    getJobs({
-      category: category === "All" ? "" : category,
-      search,
-      location,
-      jobType,
-      experienceLevel,
-      salaryMin,
-      salaryMax,
-    })
-      .then((items) => {
+
+    const fetchJobs = async () => {
+      try {
+        const items = await getJobs({
+          category: category === DEFAULT_FILTER ? "" : category,
+          search,
+          location,
+          jobType,
+          experienceLevel,
+          salaryMin,
+          salaryMax,
+        });
+
+        if (!active) return;
+
+        setJobs(items);
+        setApiError("");
+      } catch (error) {
+        if (!active) return;
+
+        const message =
+          error?.message || "Unable to load job listings.";
+
+        setApiError(message);
+
+        showToast({
+          type: "error",
+          message: getErrorToastMessage(message),
+        });
+      } finally {
         if (active) {
-          setJobs(items);
-          setApiError("");
+          setLoading(false);
         }
-      })
-      .catch((error) => {
-        if (active) {
-          setApiError(error.message);
-          const isNetworkError =
-            /timed out|could not load|network|connection/i.test(
-              error?.message || "",
-            );
-          const isRateLimited = /request limit reached|status 429/i.test(
-            error?.message || "",
-          );
-          showToast({
-            type: "error",
-            message: isNetworkError
-              ? "Connection lost. Please check your internet and try again."
-              : isRateLimited
-                ? "There are too many job requests right now. Please try again shortly."
-                : "Something went wrong on our end. Please try again.",
-          });
-        }
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
+      }
+    };
+
+    fetchJobs();
+
+    // Prevent state updates after this effect is cleaned up
     return () => {
       active = false;
     };
@@ -112,6 +171,7 @@ const Jobs = () => {
     showToast,
   ]);
 
+  // Filter handlers
   const changeCategory = (nextCategory) => {
     setApiError("");
     setLoading(true);
@@ -131,34 +191,54 @@ const Jobs = () => {
     setExperienceLevel(nextExperienceLevel);
   };
 
+  // Apply search and salary filters
   const handleSearch = () => {
+    const minSalary = salaryMinInput.trim();
+    const maxSalary = salaryMaxInput.trim();
+
     if (
-      salaryMinInput &&
-      salaryMaxInput &&
-      Number(salaryMinInput) > Number(salaryMaxInput)
+      minSalary &&
+      maxSalary &&
+      Number(minSalary) > Number(maxSalary)
     ) {
       setApiError(
         "Minimum salary must be less than or equal to maximum salary.",
       );
+
       return false;
     }
+
+    const appliedSearch = searchInput.trim();
+    const appliedLocation = locationInput.trim();
+
     setApiError("");
     setLoading(true);
-    setSearch(searchInput.trim());
-    setLocation(locationInput.trim());
-    setSalaryMin(salaryMinInput.trim());
-    setSalaryMax(salaryMaxInput.trim());
     setCurrentPage(1);
 
+    setSearch(appliedSearch);
+    setLocation(appliedLocation);
+    setSalaryMin(minSalary);
+    setSalaryMax(maxSalary);
+
+    // Keep applied filters in the URL
     const params = new URLSearchParams();
-    if (searchInput.trim()) params.set("search", searchInput.trim());
-    if (locationInput.trim()) params.set("location", locationInput.trim());
-    if (category !== "All") params.set("category", category);
-    if (jobType !== "All") params.set("jobType", jobType);
-    if (experienceLevel !== "All") params.set("experience", experienceLevel);
-    if (salaryMinInput.trim()) params.set("salaryMin", salaryMinInput.trim());
-    if (salaryMaxInput.trim()) params.set("salaryMax", salaryMaxInput.trim());
+
+    if (appliedSearch) params.set("search", appliedSearch);
+    if (appliedLocation) params.set("location", appliedLocation);
+    if (category !== DEFAULT_FILTER) {
+      params.set("category", category);
+    }
+    if (jobType !== DEFAULT_FILTER) {
+      params.set("jobType", jobType);
+    }
+    if (experienceLevel !== DEFAULT_FILTER) {
+      params.set("experience", experienceLevel);
+    }
+    if (minSalary) params.set("salaryMin", minSalary);
+    if (maxSalary) params.set("salaryMax", maxSalary);
+
     setSearchParams(params);
+
     return true;
   };
 
@@ -168,68 +248,90 @@ const Jobs = () => {
     }
   };
 
+  // Available categories
   const categoryOptions = useMemo(() => {
-    const categories = jobs.map((job) => job.category).filter(Boolean);
+    const jobCategories = jobs
+      .map((job) => job.category)
+      .filter(Boolean);
+
+    const availableCategories = [
+      ...JOB_CATEGORIES,
+      category === DEFAULT_FILTER ? "" : category,
+      ...jobCategories,
+    ].filter(Boolean);
 
     return [
-      "All",
-      ...new Set(
-        [
-          ...JOB_CATEGORIES,
-          category === "All" ? "" : category,
-          ...categories,
-        ].filter(Boolean),
-      ),
+      DEFAULT_FILTER,
+      ...new Set(availableCategories),
     ];
   }, [jobs, category]);
 
+  // Apply local search filters and sorting
   const filteredJobs = useMemo(() => {
     const result = searchJobs(jobs, {
       search,
       location,
-      category: category === "All" ? "" : category,
+      category: category === DEFAULT_FILTER ? "" : category,
     });
 
     if (sortBy === "Company") {
-      return [...result].sort((a, b) => a.company.localeCompare(b.company));
+      return [...result].sort((a, b) =>
+        a.company.localeCompare(b.company),
+      );
     }
 
     if (sortBy === "Title") {
-      return [...result].sort((a, b) => a.title.localeCompare(b.title));
+      return [...result].sort((a, b) =>
+        a.title.localeCompare(b.title),
+      );
     }
 
     return result;
-  }, [search, jobs, location, category, sortBy]);
+  }, [jobs, search, location, category, sortBy]);
 
-  const totalPages = Math.ceil(filteredJobs.length / jobsPerPage);
-  const visibleJobs = filteredJobs.slice(
-    (currentPage - 1) * jobsPerPage,
-    currentPage * jobsPerPage,
+  // Pagination calculations
+  const totalPages = Math.ceil(
+    filteredJobs.length / JOBS_PER_PAGE,
   );
 
+  const visibleJobs = filteredJobs.slice(
+    (currentPage - 1) * JOBS_PER_PAGE,
+    currentPage * JOBS_PER_PAGE,
+  );
+
+  // Reset all filters and search values
   const resetFilters = () => {
     setLoading(true);
     setCurrentPage(1);
+
     setSearchInput("");
     setLocationInput("");
 
     setSearch("");
     setLocation("");
 
-    changeCategory("All");
-    setJobType("All");
-    setExperienceLevel("All");
+    changeCategory(DEFAULT_FILTER);
+    setJobType(DEFAULT_FILTER);
+    setExperienceLevel(DEFAULT_FILTER);
+
     setSalaryMin("");
     setSalaryMax("");
+
     setSalaryMinInput("");
     setSalaryMaxInput("");
+
     setSortBy("Latest");
     setSearchParams(new URLSearchParams());
-    showToast({ type: "info", message: "Filters have been cleared." });
+
+    showToast({
+      type: "info",
+      message: "Filters have been cleared.",
+    });
   };
 
   return (
     <main className="min-h-screen bg-slate-50">
+      {/* API error message */}
       {apiError && (
         <p
           role="status"
@@ -239,6 +341,7 @@ const Jobs = () => {
         </p>
       )}
 
+      {/* Hero and search section */}
       <section className="bg-slate-950 px-4 py-14 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-7xl">
           <div className="max-w-2xl">
@@ -269,8 +372,9 @@ const Jobs = () => {
         </div>
       </section>
 
+      {/* Jobs listing section */}
       <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
-        {/* Mobile toolbar */}
+        {/* Mobile filters toolbar */}
         <div className="mb-5 flex items-center justify-between lg:hidden">
           <button
             type="button"
@@ -286,11 +390,14 @@ const Jobs = () => {
           </span>
         </div>
 
-        {/* Main grid */}
+        {/* Filters and job results */}
         <div className="grid gap-8 lg:grid-cols-[260px_minmax(0,1fr)]">
+          {/* Desktop filters */}
           <aside className="hidden h-fit rounded-2xl border border-slate-200 bg-white p-5 shadow-sm lg:block">
             <div className="flex items-center justify-between">
-              <h2 className="font-bold text-slate-900">Filters</h2>
+              <h2 className="font-bold text-slate-900">
+                Filters
+              </h2>
 
               <button
                 type="button"
@@ -318,6 +425,7 @@ const Jobs = () => {
                 locationInput={locationInput}
                 setLocationInput={setLocationInput}
               />
+
               <button
                 type="button"
                 onClick={handleSearch}
@@ -328,9 +436,9 @@ const Jobs = () => {
             </div>
 
             {/* Active filters */}
-            {(category !== "All" ||
-              jobType !== "All" ||
-              experienceLevel !== "All" ||
+            {(category !== DEFAULT_FILTER ||
+              jobType !== DEFAULT_FILTER ||
+              experienceLevel !== DEFAULT_FILTER ||
               salaryMin ||
               salaryMax ||
               search ||
@@ -353,19 +461,19 @@ const Jobs = () => {
                     </span>
                   )}
 
-                  {category !== "All" && (
+                  {category !== DEFAULT_FILTER && (
                     <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-medium text-blue-700">
                       {category}
                     </span>
                   )}
 
-                  {jobType !== "All" && (
+                  {jobType !== DEFAULT_FILTER && (
                     <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-medium text-blue-700">
                       {jobType}
                     </span>
                   )}
 
-                  {experienceLevel !== "All" && (
+                  {experienceLevel !== DEFAULT_FILTER && (
                     <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-medium text-blue-700">
                       {experienceLevel}
                     </span>
@@ -381,8 +489,9 @@ const Jobs = () => {
             )}
           </aside>
 
+          {/* Job results */}
           <div className="min-w-0">
-            {/* Results header */}
+            {/* Results header and sorting */}
             <div className="mb-5 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <h2 className="text-xl font-bold text-slate-900">
@@ -396,7 +505,7 @@ const Jobs = () => {
                 </p>
               </div>
 
-              {/* Sort */}
+              {/* Sorting */}
               <div className="relative w-fit">
                 <ArrowUpDown
                   size={15}
@@ -409,9 +518,7 @@ const Jobs = () => {
                   className="appearance-none rounded-xl border border-slate-200 bg-white py-2.5 pl-9 pr-9 text-sm font-medium text-slate-700 outline-none transition focus:border-blue-500"
                 >
                   <option value="Latest">Latest</option>
-
                   <option value="Company">Company</option>
-
                   <option value="Title">Job Title</option>
                 </select>
 
@@ -422,8 +529,8 @@ const Jobs = () => {
               </div>
             </div>
 
+            {/* Job cards and loading states */}
             <div className="space-y-4">
-              {/* Loading skeleton */}
               {loading && (
                 <Loader
                   text="Loading live jobs..."
@@ -431,16 +538,20 @@ const Jobs = () => {
                 />
               )}
 
-              {/* Job cards */}
               {!loading &&
                 filteredJobs.length > 0 &&
-                visibleJobs.map((job) => <JobCard key={job.id} job={job} />)}
+                visibleJobs.map((job) => (
+                  <JobCard key={job.id} job={job} />
+                ))}
 
               {/* Empty state */}
               {!loading && filteredJobs.length === 0 && (
                 <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-16 text-center">
                   <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-slate-100">
-                    <Search size={24} className="text-slate-400" />
+                    <Search
+                      size={24}
+                      className="text-slate-400"
+                    />
                   </div>
 
                   <h3 className="mt-5 text-lg font-bold text-slate-900">
@@ -463,6 +574,7 @@ const Jobs = () => {
               )}
             </div>
 
+            {/* Pagination */}
             {!loading && (
               <Pagination
                 currentPage={currentPage}
@@ -475,6 +587,7 @@ const Jobs = () => {
         </div>
       </section>
 
+      {/* Mobile filters modal */}
       <Modal
         isOpen={showFilters}
         onClose={closeFilterModal}
@@ -489,10 +602,13 @@ const Jobs = () => {
             >
               Reset
             </button>
+
             <button
               type="button"
               onClick={() => {
-                if (handleSearch()) setShowFilters(false);
+                if (handleSearch()) {
+                  setShowFilters(false);
+                }
               }}
               className="flex-1 rounded-xl bg-blue-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-blue-700"
             >

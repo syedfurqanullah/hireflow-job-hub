@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
@@ -12,124 +13,188 @@ import {
 } from "lucide-react";
 
 import heroImage from "../../assets/hireflow-hero.jpg";
-import { getCategoryCounts, getJobs } from "../../services/jobService";
+
+import {
+  getCategoryCounts,
+  getJobs,
+} from "../../services/jobService";
+
+// Static configuration
+const JOBS_FETCH_LIMIT = 50;
+
+// Statistics displayed in the hero section.
+const HERO_STATS = [
+  {
+    label: "Active Jobs",
+    note: "Open roles from current listings",
+    Icon: BriefcaseBusiness,
+    boxClass: "bg-blue-500/15",
+    iconClass: "text-blue-300",
+  },
+  {
+    label: "Companies",
+    note: "Companies with current openings",
+    Icon: Building2,
+    boxClass: "bg-cyan-500/15",
+    iconClass: "text-cyan-300",
+  },
+  {
+    label: "Job Seekers",
+    value: "10K+",
+    note: "Professionals exploring opportunities",
+    Icon: Users,
+    boxClass: "bg-violet-500/15",
+    iconClass: "text-violet-300",
+  },
+  {
+    label: "User Rating",
+    value: "4.8/5",
+    note: "A better way to find your next role",
+    Icon: Star,
+    boxClass: "bg-amber-500/15",
+    iconClass: "fill-amber-300 text-amber-300",
+  },
+];
+
+// Creates URL parameters for job searches.
+const createJobSearchParams = ({ search, location, category }) => {
+  const params = new URLSearchParams();
+
+  if (search?.trim()) {
+    params.set("search", search.trim());
+  }
+
+  if (location?.trim()) {
+    params.set("location", location.trim());
+  }
+
+  if (category) {
+    params.set("category", category);
+  }
+
+  return params;
+};
 
 function Hero() {
   const navigate = useNavigate();
 
+  // Search form state
   const [searchTerm, setSearchTerm] = useState("");
   const [location, setLocation] = useState("");
+
+  // Live statistics state
   const [liveStats, setLiveStats] = useState(null);
+
+  // Popular categories state
   const [popularCategories, setPopularCategories] = useState([]);
   const [categoriesLoading, setCategoriesLoading] = useState(true);
 
+  // Fetch job statistics when the component mounts.
   useEffect(() => {
-    let active = true;
-    getJobs({ limit: 50 })
+    let isActive = true;
+
+    getJobs({ limit: JOBS_FETCH_LIMIT })
       .then((jobs) => {
-        if (!active) return;
+        if (!isActive) return;
+
         setLiveStats({
           jobs: jobs.length,
-          companies: new Set(jobs.map((job) => job.companyName).filter(Boolean))
-            .size,
+          companies: new Set(
+            jobs.map((job) => job.companyName).filter(Boolean)
+          ).size,
         });
       })
       .catch(() => {
-        if (active) setLiveStats({ jobs: null, companies: null });
+        if (isActive) {
+          setLiveStats({
+            jobs: null,
+            companies: null,
+          });
+        }
       });
 
+    // Prevent state updates after the component unmounts.
     return () => {
-      active = false;
+      isActive = false;
     };
   }, []);
 
+  // Fetch popular job categories when the component mounts.
   useEffect(() => {
-    let active = true;
+    let isActive = true;
+
     getCategoryCounts()
       .then((categories) => {
-        if (active) {
-          setPopularCategories(
-            categories.filter((category) => Number(category.count) > 0),
-          );
-        }
+        if (!isActive) return;
+
+        setPopularCategories(
+          categories.filter((category) => Number(category.count) > 0)
+        );
       })
       .catch(() => {
-        if (active) setPopularCategories([]);
+        if (isActive) {
+          setPopularCategories([]);
+        }
       })
       .finally(() => {
-        if (active) setCategoriesLoading(false);
+        if (isActive) {
+          setCategoriesLoading(false);
+        }
       });
 
+    // Prevent state updates after the component unmounts.
     return () => {
-      active = false;
+      isActive = false;
     };
   }, []);
 
-  const heroStats = [
-    {
-      label: "Active Jobs",
-      value: liveStats?.jobs?.toLocaleString() ?? "—",
-      note: "Open roles from current listings",
-      Icon: BriefcaseBusiness,
-      boxClass: "bg-blue-500/15",
-      iconClass: "text-blue-300",
-    },
-    {
-      label: "Companies",
-      value: liveStats?.companies?.toLocaleString() ?? "—",
-      note: "Companies with current openings",
-      Icon: Building2,
-      boxClass: "bg-cyan-500/15",
-      iconClass: "text-cyan-300",
-    },
-    {
-      label: "Job Seekers",
-      value: "10K+",
-      note: "Professionals exploring opportunities",
-      Icon: Users,
-      boxClass: "bg-violet-500/15",
-      iconClass: "text-violet-300",
-    },
-    {
-      label: "User Rating",
-      value: "4.8/5",
-      note: "A better way to find your next role",
-      Icon: Star,
-      boxClass: "bg-amber-500/15",
-      iconClass: "fill-amber-300 text-amber-300",
-    },
-  ];
+  // Prepare statistics for display.
+  const heroStats = HERO_STATS.map((stat) => {
+    let value = stat.value;
 
+    if (stat.label === "Active Jobs") {
+      value = liveStats?.jobs?.toLocaleString() ?? "—";
+    }
+
+    if (stat.label === "Companies") {
+      value = liveStats?.companies?.toLocaleString() ?? "—";
+    }
+
+    return {
+      ...stat,
+      value,
+    };
+  });
+
+  // Handle job search form submission.
   const handleSearch = (event) => {
     event.preventDefault();
 
-    const params = new URLSearchParams();
-
-    if (searchTerm.trim()) {
-      params.set("search", searchTerm.trim());
-    }
-
-    if (location.trim()) {
-      params.set("location", location.trim());
-    }
+    const params = createJobSearchParams({
+      search: searchTerm,
+      location,
+    });
 
     const queryString = params.toString();
 
     navigate(queryString ? `/jobs?${queryString}` : "/jobs");
   };
 
+  // Navigate to jobs filtered by the selected category.
   const handlePopularCategory = (category) => {
     setSearchTerm("");
-    const params = new URLSearchParams();
-    params.set("category", category);
-    if (location.trim()) {
-      params.set("location", location.trim());
-    }
+
+    const params = createJobSearchParams({
+      category,
+      location,
+    });
+
     navigate(`/jobs?${params.toString()}`);
   };
 
   return (
     <section className="relative isolate overflow-hidden bg-[#061a3a] text-white">
+      {/* Hero background image and overlays */}
       <div
         className="absolute inset-0 -z-30 bg-contain bg-right bg-no-repeat"
         style={{
@@ -148,6 +213,7 @@ function Hero() {
       <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8">
         <div className="relative grid min-h-[650px] items-center lg:min-h-[680px]">
           <div className="relative z-10 max-w-3xl py-16 sm:py-20 lg:py-24">
+            {/* Hero heading and introduction */}
             <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-cyan-300/20 bg-cyan-400/10 px-4 py-2 text-xs font-semibold text-cyan-100 shadow-lg backdrop-blur-md sm:text-sm">
               <span>Find your next opportunity</span>
             </div>
@@ -166,6 +232,7 @@ function Hero() {
               your career with the right opportunity.
             </p>
 
+            {/* Job search form */}
             <form
               onSubmit={handleSearch}
               className="mt-8 max-w-3xl rounded-2xl border border-white/20 bg-white p-2 shadow-2xl shadow-black/30 sm:p-2.5"
@@ -205,6 +272,7 @@ function Hero() {
               </div>
             </form>
 
+            {/* Popular job categories */}
             <div className="mt-5 flex flex-wrap items-center gap-2.5">
               <span className="mr-1 text-xs font-semibold text-slate-300 sm:text-sm">
                 Popular:
@@ -220,11 +288,13 @@ function Hero() {
                   {name} ({Number(count).toLocaleString()})
                 </button>
               ))}
+
               {categoriesLoading && popularCategories.length === 0 && (
                 <span className="text-xs text-slate-300 sm:text-sm">
                   Loading live categories...
                 </span>
               )}
+
               {!categoriesLoading && popularCategories.length === 0 && (
                 <span className="text-xs text-slate-300 sm:text-sm">
                   Live categories are currently unavailable.
@@ -232,6 +302,7 @@ function Hero() {
               )}
             </div>
 
+            {/* Platform trust indicators */}
             <div className="mt-7 flex flex-wrap gap-x-5 gap-y-3 text-xs text-slate-300 sm:text-sm">
               <div className="flex items-center gap-2">
                 <CheckCircle2 className="h-4 w-4 text-emerald-400" />
@@ -251,6 +322,7 @@ function Hero() {
           </div>
         </div>
 
+        {/* Hero statistics */}
         <div className="relative z-10 border-t border-white/10 py-7 sm:py-8 lg:py-9">
           <div className="grid grid-cols-2 gap-y-7 sm:grid-cols-4 sm:divide-x sm:divide-white/10">
             {heroStats.map(
@@ -264,19 +336,22 @@ function Hero() {
                   >
                     <Icon className={`h-5 w-5 ${iconClass}`} />
                   </div>
+
                   <div>
                     <p className="text-2xl font-extrabold sm:text-3xl">
                       {value}
                     </p>
+
                     <p className="mt-1 text-xs text-slate-300 sm:text-sm">
                       {label}
                     </p>
+
                     <p className="mt-0.5 max-w-40 text-xs leading-4 text-slate-400">
                       {note}
                     </p>
                   </div>
                 </div>
-              ),
+              )
             )}
           </div>
         </div>

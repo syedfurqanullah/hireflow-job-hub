@@ -1,8 +1,24 @@
+
 import { useEffect, useId, useRef } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 
-const Modal = ({ isOpen, onClose, title, children, footer, size = "md" }) => {
+// Available modal width options.
+const MODAL_SIZES = {
+  sm: "max-w-sm",
+  md: "max-w-lg",
+  lg: "max-w-2xl",
+  xl: "max-w-4xl",
+};
+
+const Modal = ({
+  isOpen,
+  onClose,
+  title,
+  children,
+  footer,
+  size = "md",
+}) => {
   const closeButtonRef = useRef(null);
   const dialogRef = useRef(null);
   const titleId = useId();
@@ -10,11 +26,15 @@ const Modal = ({ isOpen, onClose, title, children, footer, size = "md" }) => {
   useEffect(() => {
     if (!isOpen) return undefined;
 
+    // Store the current page state before opening the modal.
     const previousOverflow = document.body.style.overflow;
     const previouslyFocused = document.activeElement;
+
+    // Prevent background scrolling and move focus into the modal.
     document.body.style.overflow = "hidden";
     closeButtonRef.current?.focus();
 
+    // Handle keyboard interactions inside the modal.
     const handleKeyDown = (event) => {
       if (event.key === "Escape") {
         onClose?.();
@@ -22,23 +42,32 @@ const Modal = ({ isOpen, onClose, title, children, footer, size = "md" }) => {
       }
 
       if (event.key === "Tab") {
-        const focusable = dialogRef.current?.querySelectorAll(
+        const focusableElements = dialogRef.current?.querySelectorAll(
           'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
         );
-        if (!focusable?.length) return;
-        const first = focusable[0];
-        const last = focusable[focusable.length - 1];
-        if (event.shiftKey && document.activeElement === first) {
+
+        if (!focusableElements?.length) return;
+
+        const firstElement = focusableElements[0];
+        const lastElement = focusableElements[focusableElements.length - 1];
+
+        // Keep keyboard focus within the modal.
+        if (event.shiftKey && document.activeElement === firstElement) {
           event.preventDefault();
-          last.focus();
-        } else if (!event.shiftKey && document.activeElement === last) {
+          lastElement.focus();
+        } else if (
+          !event.shiftKey &&
+          document.activeElement === lastElement
+        ) {
           event.preventDefault();
-          first.focus();
+          firstElement.focus();
         }
       }
     };
 
     window.addEventListener("keydown", handleKeyDown);
+
+    // Restore the page state and previous focus when the modal closes.
     return () => {
       document.body.style.overflow = previousOverflow;
       window.removeEventListener("keydown", handleKeyDown);
@@ -46,21 +75,17 @@ const Modal = ({ isOpen, onClose, title, children, footer, size = "md" }) => {
     };
   }, [isOpen, onClose]);
 
+  // Do not render the modal when it is closed.
   if (!isOpen) return null;
 
-  const sizes = {
-    sm: "max-w-sm",
-    md: "max-w-lg",
-    lg: "max-w-2xl",
-    xl: "max-w-4xl",
-  };
-
-  const modalSize = sizes[size] || sizes.md;
+  // Use the default size if an unsupported size is provided.
+  const modalSize = MODAL_SIZES[size] ?? MODAL_SIZES.md;
 
   return createPortal(
     <div
       className="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-slate-900/60 px-3 pt-[max(0.5rem,env(safe-area-inset-top))] pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:p-6"
       onMouseDown={(event) => {
+        // Close only when the backdrop itself is clicked.
         if (event.target === event.currentTarget) {
           onClose?.();
         }
@@ -77,6 +102,7 @@ const Modal = ({ isOpen, onClose, title, children, footer, size = "md" }) => {
           modalSize,
         ].join(" ")}
       >
+        {/* Modal header and close button */}
         <div className="flex shrink-0 items-center justify-between border-b border-slate-200 px-5 py-4">
           {title && (
             <h2 id={titleId} className="text-lg font-semibold text-slate-900">
@@ -95,10 +121,12 @@ const Modal = ({ isOpen, onClose, title, children, footer, size = "md" }) => {
           </button>
         </div>
 
+        {/* Scrollable modal content */}
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-5">
           {children}
         </div>
 
+        {/* Optional footer actions */}
         {footer && (
           <div className="flex shrink-0 justify-end gap-3 border-t border-slate-200 px-5 py-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
             {footer}

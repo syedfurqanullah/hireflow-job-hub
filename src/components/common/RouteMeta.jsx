@@ -1,6 +1,8 @@
+
 import { useEffect } from "react";
 import { useLocation } from "react-router-dom";
 
+// SEO metadata for individual HireFlow routes.
 const routeMeta = [
   {
     match: /^\/$/,
@@ -76,25 +78,45 @@ const routeMeta = [
   },
 ];
 
-const setMetaContent = (selector, content) => {
-  const element = document.querySelector(selector);
-  if (element) element.setAttribute("content", content);
+// Find an existing meta tag or create it if it does not exist.
+const updateMetaTag = (attribute, name, content) => {
+  let element = document.head.querySelector(
+    `meta[${attribute}="${name}"]`,
+  );
+
+  if (!element) {
+    element = document.createElement("meta");
+    element.setAttribute(attribute, name);
+    document.head.appendChild(element);
+  }
+
+  element.setAttribute("content", content);
 };
 
 const RouteMeta = () => {
   const { pathname } = useLocation();
 
   useEffect(() => {
+    // Find metadata matching the current route.
     const page = routeMeta.find(({ match }) => match.test(pathname));
+
+    // Use fallback metadata for unmatched routes.
     const title = page?.title || "Page Not Found";
     const description =
       page?.description ||
       "The requested page could not be found on HireFlow Job Hub.";
 
-    document.title = `${title} | HireFlow Job Hub`;
-    setMetaContent('meta[name="description"]', description);
-    setMetaContent('meta[property="og:title"]', document.title);
-    setMetaContent('meta[property="og:description"]', description);
+    const fullTitle = `${title} | HireFlow Job Hub`;
+
+    // Update the browser tab title.
+    document.title = fullTitle;
+
+    // Update standard SEO metadata.
+    updateMetaTag("name", "description", description);
+
+    // Update Open Graph metadata for social sharing.
+    updateMetaTag("property", "og:title", fullTitle);
+    updateMetaTag("property", "og:description", description);
   }, [pathname]);
 
   return null;
